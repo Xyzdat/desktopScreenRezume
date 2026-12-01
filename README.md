@@ -1,75 +1,55 @@
-# React + TypeScript + Vite
+# 🖥️ Резюме в виде рабочего стола
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Привет! Это мой сайт-резюме в виде рабочего стола компьютера!
 
-Currently, two official plugins are available:
+Здесь можно посмотреть мой опыт работы, пет-проекты, технический стек, образование и контакты. У каждого раздела своя папка.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+![Ночная комната с зелёным светом монитора, фон портфолио](./src/assets/late-night-office-landscape.webp)
 
-## React Compiler
+## 📁 Как пользоваться
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **На компьютере** открой папку двойным кликом. Папки можно перетаскивать, а их положение сохраняется в браузере.
+- **В мобильной раскладке** нажми на папку один раз или выбери раздел в меню в шапке.
+- **В панели задач** есть ссылка на GitHub, заметки и переключатель музыки. Текст заметок сохраняется в браузере.
 
-## Expanding the ESLint configuration
+## ⚡ Как загружается сайт
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+- **Десктоп.** Интерактивная 3D-комната реагирует на движение курсора. Код сцены загружается отдельно, а до её появления виден экран с прогрессом.
+- **Мобильная версия.** Для фона загружается один WebP-кадр комнаты весом **50–62 КБ**. Кадр подбирается под вертикальную или горизонтальную ориентацию экрана.
+- **Текстуры.** Сжатие без потерь уменьшило размер модели с **32,1 до 26,3 МиБ** при исходном разрешении текстур `2048 × 2048`.
+- **Повторный заход.** В production-сборке браузер сохраняет GLB в Cache Storage и при следующем визите берёт его оттуда. Когда модель обновляется, Vite добавляет новый хеш в имя файла.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## 🛠️ Технологии
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+| Технология | За что отвечает |
+| --- | --- |
+| ⚛️ React и TypeScript | Интерфейс рабочего стола и логика окон |
+| 🧊 Three.js и React Three Fiber | 3D-комната, освещение и движение сцены |
+| 🎨 SCSS Modules | Стили компонентов |
+| ⚡ Vite | Локальная разработка и сборка |
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## 🚀 Локальный запуск
 
+Для запуска нужен Node.js `20.19+` в ветке 20 или `22.12+`.
+
+```bash
+npm ci
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Сайт откроется по адресу [127.0.0.1:3001](http://127.0.0.1:3001).
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Для проверки кеша модели собери сайт и запусти локальный предпросмотр.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm run build
+npm run preview
 ```
+
+После первой загрузки 3D-комнаты запись GLB появится в **DevTools → Application → Cache Storage → `portfolio-office-model`**.
+
+Тексты разделов берутся из [данных резюме](./src/data/resume.ts).
+
+## 🌃 3D-модель
+
+Комната [Late Night Office](https://sketchfab.com/3d-models/late-night-office-29986085d4a6477c9dda61e63327bdfc) создана [Minh Nguyen](https://sketchfab.com/Minh_Nguyen_2004) и распространяется по лицензии [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Для портфолио настроено освещение сцены, сжаты текстуры и подготовлены статичные кадры для мобильных экранов.
