@@ -58,7 +58,7 @@ const Header = ({onItemClick}: HeaderProps) => {
                 <a href="/" className={styles.header__logo} onClick={closeMenu}> Artem.me </a>
 
 
-                <div className={styles.header__left}>
+                <div className={styles.header__left} ref = {menuRef}>
                     <button
                         type="button"
                         className={`${styles.header__burger} ${
@@ -76,7 +76,7 @@ const Header = ({onItemClick}: HeaderProps) => {
                 
                         <>
                         <nav
-                            ref = {menuRef}
+                            
                             id="header-dropdown"
                             className={`${styles.header__dropdown} ${
                                 isMenuOpen ? styles['header__dropdown--open'] : ''

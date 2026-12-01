@@ -70,7 +70,7 @@ const TaskPanel: FC = () => {
                     <Phone />
                 </a> */}
 
-                <audio ref={audioRef} src="/audio/music.mp3" loop />
+                <audio ref={audioRef} src="/audio/music.mp3" loop preload="none" />
                 <button
                     className={`${styles.taskbar__item} ${!musicEnabled ? styles.taskbar__item_musicOff : ''}`}
                     type="button"
