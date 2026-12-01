@@ -187,8 +187,9 @@
     text-align: center;
     overflow-wrap: anywhere;
     font-weight: 600;
-    text-shadow: 0 1px 8px rgba(255, 255, 255, 0.9);
+    text-shadow: var(--folder-caption-shadow, 0 1px 8px rgba(255, 255, 255, 0.9));
     color: #ffffff;
+    transition: text-shadow var(--theme-transition, 0ms) ease;
   }
 }
 

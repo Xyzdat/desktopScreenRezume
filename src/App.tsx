@@ -2,9 +2,7 @@ import './styles/App.css'
 import MainPage from './components/mainPage/mainPage'
 import TaskPanel from './components/task_panel/taskPanel'
 import backgroundStyles from './components/backgroundScene/backgroundScene.module.scss'
-import officeLandscape from './assets/late-night-office-landscape.webp'
-import officePortrait from './assets/late-night-office-portrait.webp'
-import { playClickSound } from './components/folder/clickSound'
+import ScenePhoto from './components/backgroundScene/scenePhoto'
 import Header from './components/header/header'
 import CustomCursor from './components/customCursor/customCursor'
 import { Component, lazy, Suspense, useCallback, useState, useSyncExternalStore, type ReactNode } from 'react'
@@ -48,35 +46,52 @@ export type HeaderItemId =
   | 'skills'
   | 'contacts'
 
+export type DesktopTheme = 'dark' | 'light'
+
 function App() {
   const [headerItemToOpen, setHeaderItemToOpen] = useState<HeaderItemId | null>(null)
   const [desktopReady, setDesktopReady] = useState(false)
   const [downloadProgress, setDownloadProgress] = useState<number | undefined>(0)
+  const [theme, setTheme] = useState<DesktopTheme>(() => {
+    try {
+      return localStorage.getItem('portfolio_theme') === 'light' ? 'light' : 'dark'
+    } catch {
+      return 'dark'
+    }
+  })
   const showStaticBackdrop = useSyncExternalStore(subscribeToBackdropChange, getStaticBackdrop)
   const finishLoading = useCallback(() => {
     setDownloadProgress(100)
     setDesktopReady(true)
   }, [])
 
+  function toggleTheme() {
+    const nextTheme = theme === 'light' ? 'dark' : 'light'
+    setTheme(nextTheme)
+
+    try {
+      localStorage.setItem('portfolio_theme', nextTheme)
+    } catch {
+      // Тема остается активной на открытой странице.
+    }
+  }
+
   return (
     <>
-      <div className='portfolio-container' inert={!showStaticBackdrop && !desktopReady}>
+      <div className='portfolio-container' data-theme={theme} inert={!showStaticBackdrop && !desktopReady}>
         <Header onItemClick={setHeaderItemToOpen} />
         {showStaticBackdrop ? (
-          <picture className={backgroundStyles.scene} aria-hidden="true" onClick={playClickSound}>
-            <source media="(orientation: landscape)" srcSet={officeLandscape} />
-            <img className={backgroundStyles.scene__photo} src={officePortrait} alt="" fetchPriority="high" />
-          </picture>
+          <ScenePhoto theme={theme} />
         ) : (
           <SceneErrorBoundary onError={() => setDesktopReady(true)}>
             <Suspense fallback={backgroundFallback}>
-              <BackgroundScene onReady={finishLoading} onProgress={setDownloadProgress} />
+              <BackgroundScene theme={theme} onReady={finishLoading} onProgress={setDownloadProgress} />
             </Suspense>
           </SceneErrorBoundary>
         )}
         <main>
           < MainPage headerItemToOpen={headerItemToOpen} onHeaderItemHandled = {()=> setHeaderItemToOpen(null)} />
-          < TaskPanel />
+          <TaskPanel theme={theme} onToggleTheme={toggleTheme} />
         </main>
         <CustomCursor />
       </div>

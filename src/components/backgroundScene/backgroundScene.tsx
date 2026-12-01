@@ -4,12 +4,21 @@ import {
   AdditiveBlending,
   Box3,
   CanvasTexture,
+  Color,
   Group,
+  MathUtils,
   Mesh,
   MeshStandardMaterial,
+  Object3D,
   Vector3,
+  type HemisphereLight,
+  type MeshBasicMaterial,
+  type PointLight,
+  type SpotLight,
+  type SpriteMaterial,
 } from "three";
 import modelUrl from "../../assets/late_night_office-lossless.glb?url";
+import type { DesktopTheme } from "../../App";
 import styles from "./backgroundScene.module.scss";
 import { playClickSound } from "../folder/clickSound";
 import { OfficeModelLoader } from "./officeModelLoader";
@@ -17,13 +26,22 @@ import { OfficeModelLoader } from "./officeModelLoader";
 // Координаты экрана и источника перед ним в системе координат GLB.
 const MONITOR_GLOW_POSITION: [number, number, number] = [1.56, 1.3, 0.92];
 const MONITOR_LIGHT_POSITION: [number, number, number] = [1.51, 1.28, 0.81];
+const WINDOW_LIGHT_POSITION: [number, number, number] = [-1.23, 1.91, 1.47];
+const WINDOW_LIGHT_TARGET: [number, number, number] = [0.55, 0.82, 0.12];
+const NIGHT_SKY = new Color("#b3c5ed");
+const NIGHT_GROUND = new Color("#8494b6");
+const DAY_SKY = new Color("#dce9ff");
+const DAY_GROUND = new Color("#b5a689");
+const LIGHT_TRANSITION_SECONDS = 0.72;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 type BackgroundSceneProps = {
+  theme: DesktopTheme;
   onProgress: (progress: number | undefined) => void;
   onReady: () => void;
 };
 
-function FullscreenModel({ onProgress, onReady }: BackgroundSceneProps) {
+function FullscreenModel({ theme, onProgress, onReady }: BackgroundSceneProps) {
   const { scene } = useLoader(OfficeModelLoader, modelUrl, undefined, (event) => {
     const progress = event.lengthComputable && event.total > 0
       ? Math.min(100, Math.floor(event.loaded / event.total * 100))
@@ -51,7 +69,7 @@ function FullscreenModel({ onProgress, onReady }: BackgroundSceneProps) {
       if (name !== "BOXES_Mat" && name !== "WINDOW_Mat") return;
 
       const material = object.material.clone();
-      material.emissiveIntensity = name === "BOXES_Mat" ? 1.5 : 0;
+      material.emissive.setScalar(name === "BOXES_Mat" ? 1.5 : 0);
       object.material = material;
       emissiveMaterials.push(material);
     });
@@ -87,6 +105,17 @@ function FullscreenModel({ onProgress, onReady }: BackgroundSceneProps) {
   }, [emissiveMaterials, monitorGlow]);
 
   const groupRef = useRef<Group>(null);
+  const dayProgress = useRef(theme === "light" ? 1 : 0);
+  const skyLight = useRef<HemisphereLight>(null);
+  const monitorLight = useRef<PointLight>(null);
+  const monitorGlowMaterial = useRef<SpriteMaterial>(null);
+  const windowLight = useRef<SpotLight>(null);
+  const windowPane = useRef<MeshBasicMaterial>(null);
+  const windowTarget = useMemo(() => {
+    const target = new Object3D();
+    target.position.fromArray(WINDOW_LIGHT_TARGET);
+    return target;
+  }, []);
 
   const { camera, size } = useThree();
 
@@ -153,6 +182,29 @@ function FullscreenModel({ onProgress, onReady }: BackgroundSceneProps) {
 
     groupRef.current.rotation.x +=
       (targetRotationX - groupRef.current.rotation.x) * smoothing;
+
+    const targetDaylight = theme === "light" ? 1 : 0;
+    const step = reducedMotion.matches ? 1 : delta / LIGHT_TRANSITION_SECONDS;
+    dayProgress.current += MathUtils.clamp(targetDaylight - dayProgress.current, -step, step);
+    const daylight = MathUtils.smoothstep(dayProgress.current, 0, 1);
+    const night = 1 - daylight;
+
+    if (skyLight.current) {
+      skyLight.current.intensity = MathUtils.lerp(0.85, 1.65, daylight);
+      skyLight.current.color.lerpColors(NIGHT_SKY, DAY_SKY, daylight);
+      skyLight.current.groundColor.lerpColors(NIGHT_GROUND, DAY_GROUND, daylight);
+    }
+
+    if (monitorLight.current) monitorLight.current.intensity = 0.54 * scale ** 2 * night;
+    if (monitorGlowMaterial.current) monitorGlowMaterial.current.opacity = 0.14 * night;
+    if (windowLight.current) windowLight.current.intensity = 15 * scale ** 2 * daylight;
+    if (windowPane.current) windowPane.current.opacity = 0.96 * daylight;
+
+    for (const material of emissiveMaterials) {
+      material.emissive.setScalar(material.name === "BOXES_Mat"
+        ? MathUtils.lerp(1.5, 0.4, daylight)
+        : 0.24 * daylight);
+    }
   });
 
   // На случай изменения размеров экрана сохраняем актуальный aspect ratio
@@ -165,35 +217,52 @@ function FullscreenModel({ onProgress, onReady }: BackgroundSceneProps) {
   }, [camera]);
 
   return (
-    <group position={[offSetX, 1, 0]} rotation={[0, Math.PI, 0]} scale={scale}>
-      <group ref={groupRef}>
-        <group position={[-center.x, -center.y, -center.z]}>
-          <primitive object={model} />
-          <pointLight
-            position={MONITOR_LIGHT_POSITION}
-            color="#bbf68d"
-            intensity={0.54 * scale ** 2}
-            distance={2.6 * scale}
-          />
-          {monitorGlow && (
-            <sprite position={MONITOR_GLOW_POSITION} scale={[0.95, 0.9, 1]}>
-              <spriteMaterial
-                map={monitorGlow}
-                color="#a6ef74"
-                opacity={0.14}
-                blending={AdditiveBlending}
-                depthWrite={false}
-                transparent
-              />
-            </sprite>
-          )}
+    <>
+      <hemisphereLight ref={skyLight} />
+      <group position={[offSetX, 1, 0]} rotation={[0, Math.PI, 0]} scale={scale}>
+        <group ref={groupRef}>
+          <group position={[-center.x, -center.y, -center.z]}>
+            <primitive object={model} />
+            <pointLight
+              ref={monitorLight}
+              position={MONITOR_LIGHT_POSITION}
+              color="#bbf68d"
+              distance={2.6 * scale}
+            />
+            {monitorGlow && (
+              <sprite position={MONITOR_GLOW_POSITION} scale={[0.95, 0.9, 1]}>
+                <spriteMaterial
+                  ref={monitorGlowMaterial}
+                  map={monitorGlow}
+                  color="#a6ef74"
+                  blending={AdditiveBlending}
+                  depthWrite={false}
+                  transparent
+                />
+              </sprite>
+            )}
+            <primitive object={windowTarget} />
+            <spotLight
+              ref={windowLight}
+              position={WINDOW_LIGHT_POSITION}
+              target={windowTarget}
+              color="#fff0d6"
+              angle={0.95}
+              penumbra={0.65}
+              distance={5.5 * scale}
+            />
+            <mesh position={[-1.2345, 1.4883, 1.65]} rotation={[0, Math.PI, 0]} renderOrder={-1}>
+              <planeGeometry args={[0.773, 1.157]} />
+              <meshBasicMaterial ref={windowPane} color="#eaf4ff" toneMapped={false} depthWrite={false} transparent />
+            </mesh>
+          </group>
         </group>
       </group>
-    </group>
+    </>
   );
 }
 
-export default function BackgroundScene({ onProgress, onReady }: BackgroundSceneProps) {
+export default function BackgroundScene({ theme, onProgress, onReady }: BackgroundSceneProps) {
 
   const handleClick = (() => {
     playClickSound();
@@ -207,13 +276,7 @@ export default function BackgroundScene({ onProgress, onReady }: BackgroundScene
         dpr={[1, 1.5]}
         gl={{ alpha: true, antialias: true }}
       >
-        <hemisphereLight
-          intensity={0.85}
-          color="#b3c5ed"
-          groundColor="#8494b6"
-        />
-
-        <FullscreenModel onProgress={onProgress} onReady={onReady} />
+        <FullscreenModel theme={theme} onProgress={onProgress} onReady={onReady} />
       </Canvas>
     </div>
   );

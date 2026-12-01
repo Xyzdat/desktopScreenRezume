@@ -15,7 +15,7 @@
     box-sizing: border-box;
 
     // Liquid Glass
-    background: rgba(255, 255, 255, 0.16);
+    background: var(--desktop-glass);
 
     backdrop-filter: blur(24px) saturate(180%);
     -webkit-backdrop-filter: blur(24px) saturate(180%);
@@ -32,9 +32,7 @@
 
     z-index: 10000;
 
-    transition: 2000ms cubic-bezier(0.22, 1, 0.25, 1),
-                width 2000ms cubic-bezier(0.22, 1, 0.36, 1),
-                height 2000ms cubic-bezier(0.22, 1, 0.36, 1),;
+    transition: background-color var(--theme-transition) ease;
 
     // Мягкий блик вдоль верхней части панели
     &::before {
@@ -142,7 +140,7 @@
             // Внутренние отступы
             padding: 10px;
 
-            background: rgba(255, 255, 255, 0.16);
+            background: var(--desktop-glass);
             backdrop-filter: blur(24px) saturate(180%);
             -webkit-backdrop-filter: blur(24px) saturate(180%);
 
@@ -160,7 +158,11 @@
                 inset 0 1px 0 rgba(255, 255, 255, 0.45),
                 inset 0 -1px 0 rgba(255, 255, 255, 0.08);
 
-            transition: 400ms cubic-bezier(0.25, 0.82, 0.2, 1);
+            transition:
+                opacity 400ms ease,
+                visibility 400ms ease,
+                transform 400ms cubic-bezier(0.25, 0.82, 0.2, 1),
+                background-color var(--theme-transition) ease;
             
             &--open {
                 opacity: 1;
@@ -201,8 +203,9 @@
             text-decoration: none;
             font-size: 20px;
             font-weight: 600;
-            color: #f1ebeb;
+            color: var(--mobile-header-text);
             cursor: pointer;
+            transition: color var(--theme-transition) ease;
         }
 
         
@@ -233,10 +236,11 @@
             margin-right: 4px;
             padding: 10px;
 
-            color: #f1ebeb;
+            color: var(--mobile-header-text);
             background: transparent;
             border: 0;
             cursor: pointer;
+            transition: color var(--theme-transition) ease;
 
             span {
                 display: block;
@@ -244,7 +248,7 @@
                 height: 2px;
                 background: currentColor;
                 border-radius: 2px;
-                transition: transform 180ms ease, opacity 180ms ease;
+                transition: transform 180ms ease, opacity 180ms ease, background-color var(--theme-transition) ease;
             }
 
             &--open {

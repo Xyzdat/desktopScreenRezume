@@ -2,12 +2,16 @@ import { useRef, useState, type FC } from 'react'
 import { personalInfo } from '../../data/resume'
 import Modal from '../modalWindow/modal'
 import styles from './taskPanel.module.scss'
-import {Music} from "lucide-react"
+import { Moon, Music, Sun } from "lucide-react"
 import { playClickSound } from '../folder/clickSound'
+import type { DesktopTheme } from '../../App'
 
+type TaskPanelProps = {
+    theme: DesktopTheme
+    onToggleTheme: () => void
+}
 
-
-const TaskPanel: FC = () => {
+const TaskPanel: FC<TaskPanelProps> = ({ theme, onToggleTheme }) => {
     const [notesOpen, setNotesOpen] = useState(false)
     const [notes, setNotes] = useState(() => localStorage.getItem('portfolio_notes') ?? '')
     const [musicEnabled, setMusicEnabled] = useState(false);
@@ -81,6 +85,18 @@ const TaskPanel: FC = () => {
                 >
                     <Music />
                     {!musicEnabled && <span className={styles.taskbar__musicSlash} aria-hidden="true" />}
+                </button>
+                <button
+                    className={`${styles.taskbar__item} ${styles.taskbar__theme}`}
+                    type="button"
+                    role="switch"
+                    aria-label="Светлая тема"
+                    aria-checked={theme === 'light'}
+                    title={theme === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему'}
+                    onClick={() => { onToggleTheme(); playClickSound() }}
+                >
+                    <Sun className={styles.taskbar__sun} aria-hidden="true" />
+                    <Moon className={styles.taskbar__moon} aria-hidden="true" />
                 </button>
             </nav>
             <Modal isOpen={notesOpen} title="Заметки" onClose={() => setNotesOpen(false)}>

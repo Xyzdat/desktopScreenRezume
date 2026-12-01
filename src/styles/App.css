@@ -1,4 +1,10 @@
 .portfolio-container {
+  --theme-transition: 720ms;
+  --desktop-glass: rgba(255, 255, 255, 0.16);
+  --desktop-sky: #10151e;
+  --mobile-header-text: #f1ebeb;
+  --folder-caption-shadow: 0 1px 8px rgba(255, 255, 255, 0.9);
+
   width: 100%;
   min-height: 100vh;
   overflow: hidden;
@@ -8,6 +14,13 @@
     radial-gradient(ellipse at 76% 88%, rgba(250, 184, 209, 0.68) 0%, transparent 46%),
     linear-gradient(135deg, #747679 0%, #e9e4ff 48%, #a86283 100%);
   background-attachment: fixed;
+}
+
+.portfolio-container[data-theme="light"] {
+  --desktop-glass: rgba(246, 249, 253, 0.68);
+  --desktop-sky: #bacfe0;
+  --mobile-header-text: #263345;
+  --folder-caption-shadow: 0 1px 4px #151b24, 0 0 10px rgba(21, 27, 36, 0.75);
 }
 
 .background {
@@ -102,6 +115,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .portfolio-container {
+    --theme-transition: 0ms;
+  }
+
   .desktop-loading,
   .desktop-loading__fill {
     transition: none;

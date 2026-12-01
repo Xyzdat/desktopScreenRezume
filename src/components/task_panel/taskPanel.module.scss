@@ -15,7 +15,7 @@
     box-sizing: border-box;
 
     // Liquid Glass
-    background: rgba(255, 255, 255, 0.16);
+    background: var(--desktop-glass);
 
     backdrop-filter: blur(24px) saturate(180%);
     -webkit-backdrop-filter: blur(24px) saturate(180%);
@@ -31,9 +31,7 @@
     z-index: 900;
     pointer-events: auto;
 
-    transition: 2000ms cubic-bezier(0.22, 1, 0.25, 1),
-                width 2000ms cubic-bezier(0.22, 1, 0.36, 1),
-                height 2000ms cubic-bezier(0.22, 1, 0.36, 1),;
+    transition: background-color var(--theme-transition) ease;
 
     &:hover {
         transform: translate(-50%, -4px);
@@ -115,6 +113,29 @@
         transform: rotate(-48deg);
         pointer-events: none;
     }
+
+    &__sun,
+    &__moon {
+        grid-area: 1 / 1;
+        transition: opacity 300ms ease, transform 400ms ease;
+    }
+
+    &__moon {
+        opacity: 0;
+        transform: rotate(30deg) scale(0.65);
+    }
+
+    &__theme[aria-checked='true'] {
+        .taskbar__sun {
+            opacity: 0;
+            transform: rotate(-35deg) scale(0.65);
+        }
+
+        .taskbar__moon {
+            opacity: 1;
+            transform: none;
+        }
+    }
 }
 
 .notes {
@@ -137,9 +158,24 @@
     }
 }
 
+@media (max-width: 360px) {
+    .taskbar {
+        gap: 10px;
+        padding-inline: 12px;
+    }
+
+    .taskbar__item {
+        flex-basis: 48px;
+        width: 48px;
+        height: 48px;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .taskbar,
-    .taskbar__item {
+    .taskbar__item,
+    .taskbar__sun,
+    .taskbar__moon {
         transition: none;
     }
 
