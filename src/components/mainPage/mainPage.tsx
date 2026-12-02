@@ -1,28 +1,32 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import type { HeaderItemId as FolderId } from "../../App";
 import { education, experience, projects, skills, personalInfo } from "../../data/resume.ts"
 import mainPageStyle from "./mainPage.module.scss"
 import Folder from "../folder/folder.tsx";
 import Modal from "../modalWindow/modal.tsx";
+import Terminal from "../terminal/terminal";
 
 const FOLDER_WIDTH = 100;
 const FOLDER_HEIGHT = 90;
-type FolderId = 'experience' | 'projects' | 'education' | 'skills' | 'contacts';
+type WindowId = FolderId | 'terminal';
 type FolderPosition = { x: number; y: number };
 type FolderPositions = Record<FolderId, FolderPosition>;
+export type WindowOpenRequest = { id: WindowId; origin?: FolderPosition };
 type DesktopWindow = {
-    id: FolderId;
+    id: WindowId;
     animationOrigin: FolderPosition;
     initialPosition: FolderPosition;
     zIndex: number;
     restoreToken: number;
 };
 
-const windowTitles: Record<FolderId, string> = {
+const windowTitles: Record<WindowId, string> = {
     experience: 'Опыт работы',
     projects: 'Пет проекты',
     education: 'Образование',
     skills: 'Технический стэк',
     contacts: 'Контакты',
+    terminal: 'Терминал',
 };
 
 const getWindowPosition = (x: number, y: number): FolderPosition => {
@@ -47,12 +51,12 @@ const defaultPositions: FolderPositions = {
 };
 
 type MainPageProps = {
-    headerItemToOpen: FolderId | null
-    onHeaderItemHandled: ()=> void
+    windowToOpen: WindowOpenRequest | null;
+    onWindowRequestHandled: () => void;
 }
 
 
-const MainPage: React.FC<MainPageProps> = ({headerItemToOpen, onHeaderItemHandled}) => {
+const MainPage: React.FC<MainPageProps> = ({windowToOpen, onWindowRequestHandled}) => {
 
     const [openWindows, setOpenWindows] = useState<DesktopWindow[]>([]);
 
@@ -70,44 +74,35 @@ const MainPage: React.FC<MainPageProps> = ({headerItemToOpen, onHeaderItemHandle
     });
 
     
-    useEffect(() => {
-        if (!headerItemToOpen) return
-
-        const id = headerItemToOpen
-        const zIndex = ++nextWindowZIndex.current
-
+    const openWindow = useCallback((id: WindowId, animationOrigin: FolderPosition, initialPosition: FolderPosition) => {
+        const zIndex = ++nextWindowZIndex.current;
         setOpenWindows((current) => {
-            const existingWindow = current.find((windowData) => windowData.id === id)
-
-            // Если окно уже открыто — поднимаем его поверх остальных
-            if (existingWindow) {
-            return current.map((windowData) =>
-                windowData.id === id
-                ? { ...windowData, zIndex, restoreToken: windowData.restoreToken + 1 }
-                : windowData
-            )
+            if (current.some((windowData) => windowData.id === id)) {
+                return current.map((windowData) => windowData.id === id
+                    ? { ...windowData, zIndex, restoreToken: windowData.restoreToken + 1 }
+                    : windowData);
             }
+            return [...current, { id, zIndex, restoreToken: 0, animationOrigin, initialPosition }];
+        });
+    }, []);
 
-            // Для окна из хедера берём позицию соответствующей папки
-            const folderPosition = positions[id]
+    const openFolder = useCallback((id: FolderId) => {
+        const { x, y } = positions[id];
+        openWindow(id, { x: x + FOLDER_WIDTH / 2, y: y + FOLDER_HEIGHT / 2 }, getWindowPosition(x + 20, y + 20));
+    }, [positions, openWindow]);
 
-            return [
-            ...current,
-            {
-                id,
-                zIndex,
-                restoreToken: 0,
-                animationOrigin: {
-                x: folderPosition.x + FOLDER_WIDTH / 2,
-                y: folderPosition.y + FOLDER_HEIGHT / 2,
-                },
-                initialPosition: getWindowPosition(folderPosition.x + 20, folderPosition.y + 20),
-            },
-            ]
-        })
+    useEffect(() => {
+        if (!windowToOpen) return;
 
-        onHeaderItemHandled();
-    }, [headerItemToOpen, positions, onHeaderItemHandled])
+        if (windowToOpen.id === 'terminal') {
+            const center = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+            openWindow('terminal', windowToOpen.origin ?? center, getWindowPosition(center.x - 300, center.y - 180));
+        } else {
+            openFolder(windowToOpen.id);
+        }
+
+        onWindowRequestHandled();
+    }, [windowToOpen, openFolder, openWindow, onWindowRequestHandled]);
 
     useEffect(() => {
         localStorage.setItem('folder_positions', JSON.stringify(positions));
@@ -168,34 +163,21 @@ const MainPage: React.FC<MainPageProps> = ({headerItemToOpen, onHeaderItemHandle
 
     const handleDoubleClick = (id: FolderId, event: React.MouseEvent<HTMLButtonElement>) => {
         const rect = event.currentTarget.getBoundingClientRect();
-        const zIndex = ++nextWindowZIndex.current;
-
-        setOpenWindows((current) => {
-            const alreadyOpen = current.some((windowData) => windowData.id === id);
-            if (alreadyOpen) {
-                return current.map((windowData) => windowData.id === id
-                    ? { ...windowData, zIndex, restoreToken: windowData.restoreToken + 1 }
-                    : windowData);
-            }
-
-            return [...current, {
-                id,
-                zIndex,
-                restoreToken: 0,
-                animationOrigin: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
-                initialPosition: getWindowPosition(rect.left + 20, rect.top + 20),
-            }];
-        });
+        openWindow(
+            id,
+            { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
+            getWindowPosition(rect.left + 20, rect.top + 20),
+        );
     }
 
-    const bringWindowToFront = (id: FolderId) => {
+    const bringWindowToFront = (id: WindowId) => {
         const zIndex = ++nextWindowZIndex.current;
         setOpenWindows((current) => current.map((windowData) => (
             windowData.id === id ? { ...windowData, zIndex } : windowData
         )));
     };
 
-    const closeWindow = (id: FolderId) => {
+    const closeWindow = (id: WindowId) => {
         setOpenWindows((current) => current.filter((windowData) => windowData.id !== id));
     };
 
@@ -235,6 +217,7 @@ const MainPage: React.FC<MainPageProps> = ({headerItemToOpen, onHeaderItemHandle
                 key={windowData.id}
                 isOpen
                 title={windowTitles[windowData.id]}
+                appearance={windowData.id === 'terminal' ? 'terminal' : undefined}
                 animationOrigin={windowData.animationOrigin}
                 initialPosition={windowData.initialPosition}
                 restoreToken={windowData.restoreToken}
@@ -243,7 +226,9 @@ const MainPage: React.FC<MainPageProps> = ({headerItemToOpen, onHeaderItemHandle
                 onBringToFront={() => bringWindowToFront(windowData.id)}
                 onClose={() => closeWindow(windowData.id)}
             >
-                {windowData.id === 'education' ? (
+                {windowData.id === 'terminal' ? (
+                    <Terminal onOpenFolder={openFolder} />
+                ) : windowData.id === 'education' ? (
                     <article className={mainPageStyle.experience}>
                         <h3 className={mainPageStyle.experience__role}>{education.university}</h3>
                         <p className={mainPageStyle.experience__company}>{education.faculty}</p>

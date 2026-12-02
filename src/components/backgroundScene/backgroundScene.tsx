@@ -1,5 +1,5 @@
-import { addAfterEffect, Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { addAfterEffect, Canvas, useFrame, useLoader, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import {
   AdditiveBlending,
   Box3,
@@ -26,6 +26,9 @@ import { OfficeModelLoader } from "./officeModelLoader";
 // Координаты экрана и источника перед ним в системе координат GLB.
 const MONITOR_GLOW_POSITION: [number, number, number] = [1.56, 1.3, 0.92];
 const MONITOR_LIGHT_POSITION: [number, number, number] = [1.51, 1.28, 0.81];
+// Корпус монитора входит в общий меш с мебелью.
+const MONITOR_BOUNDS = new Box3(new Vector3(1.35, 1.043, 0.903), new Vector3(1.934, 1.563, 1.495));
+const MONITOR_HINT_TARGET = new Vector3(1.39, 1.54, 0.91);
 const WINDOW_LIGHT_POSITION: [number, number, number] = [-1.23, 1.91, 1.47];
 const WINDOW_LIGHT_TARGET: [number, number, number] = [0.55, 0.82, 0.12];
 const NIGHT_SKY = new Color("#b3c5ed");
@@ -39,9 +42,12 @@ type BackgroundSceneProps = {
   theme: DesktopTheme;
   onProgress: (progress: number | undefined) => void;
   onReady: () => void;
+  onMonitorClick: (origin: { x: number; y: number }) => void;
 };
 
-function FullscreenModel({ theme, onProgress, onReady }: BackgroundSceneProps) {
+function FullscreenModel({
+  theme, onProgress, onReady, onMonitorClick, monitorHintRef,
+}: BackgroundSceneProps & { monitorHintRef: RefObject<HTMLDivElement | null> }) {
   const { scene } = useLoader(OfficeModelLoader, modelUrl, undefined, (event) => {
     const progress = event.lengthComputable && event.total > 0
       ? Math.min(100, Math.floor(event.loaded / event.total * 100))
@@ -118,6 +124,19 @@ function FullscreenModel({ theme, onProgress, onReady }: BackgroundSceneProps) {
   }, []);
 
   const { camera, size } = useThree();
+  const hitPoint = useMemo(() => new Vector3(), []);
+  const hintTarget = useMemo(() => MONITOR_HINT_TARGET.clone().sub(center), [center]);
+  const projectedHint = useMemo(() => new Vector3(), []);
+  const hintPosition = useRef({ x: 0, y: 0 });
+
+  const handleModelClick = (event: ThreeEvent<MouseEvent>) => {
+    // Учитываем только ближайшую видимую поверхность под курсором.
+    event.stopPropagation();
+    model.worldToLocal(hitPoint.copy(event.point));
+    if (MONITOR_BOUNDS.containsPoint(hitPoint)) {
+      onMonitorClick({ x: event.clientX, y: event.clientY });
+    }
+  };
 
   // Нормализованное положение мыши: от -1 до 1 по обеим осям
   const mouse = useRef({ x: 0, y: 0 });
@@ -171,17 +190,30 @@ function FullscreenModel({ theme, onProgress, onReady }: BackgroundSceneProps) {
 
   // Плавно догоняем положение мыши, а не поворачиваемся резко
   useFrame((_, delta) => {
-    if (!groupRef.current) return;
+    const group = groupRef.current;
+    if (!group) return;
 
     const targetRotationY = mouse.current.x * 0.09;
     const targetRotationX = -mouse.current.y * 0.09;
     const smoothing = 1 - Math.exp(-delta * 3);
 
-    groupRef.current.rotation.y +=
-      (targetRotationY - groupRef.current.rotation.y) * smoothing;
+    group.rotation.y += (targetRotationY - group.rotation.y) * smoothing;
+    group.rotation.x += (targetRotationX - group.rotation.x) * smoothing;
 
-    groupRef.current.rotation.x +=
-      (targetRotationX - groupRef.current.rotation.x) * smoothing;
+    const hint = monitorHintRef.current;
+    if (hint) {
+      group.localToWorld(projectedHint.copy(hintTarget)).project(camera);
+      const x = Math.max(10, Math.round((projectedHint.x + 1) * size.width / 2));
+      const y = Math.max(94, Math.round((1 - projectedHint.y) * size.height / 2));
+      const previous = hintPosition.current;
+
+      if (hint.hidden || x !== previous.x || y !== previous.y) {
+        hint.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        hint.hidden = false;
+        previous.x = x;
+        previous.y = y;
+      }
+    }
 
     const targetDaylight = theme === "light" ? 1 : 0;
     const step = reducedMotion.matches ? 1 : delta / LIGHT_TRANSITION_SECONDS;
@@ -222,7 +254,7 @@ function FullscreenModel({ theme, onProgress, onReady }: BackgroundSceneProps) {
       <group position={[offSetX, 1, 0]} rotation={[0, Math.PI, 0]} scale={scale}>
         <group ref={groupRef}>
           <group position={[-center.x, -center.y, -center.z]}>
-            <primitive object={model} />
+            <primitive object={model} onClick={handleModelClick} />
             <pointLight
               ref={monitorLight}
               position={MONITOR_LIGHT_POSITION}
@@ -262,22 +294,40 @@ function FullscreenModel({ theme, onProgress, onReady }: BackgroundSceneProps) {
   );
 }
 
-export default function BackgroundScene({ theme, onProgress, onReady }: BackgroundSceneProps) {
-
-  const handleClick = (() => {
-    playClickSound();
-  });
+export default function BackgroundScene({ theme, onProgress, onReady, onMonitorClick }: BackgroundSceneProps) {
+  const monitorHintRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div className={styles.scene} aria-hidden="true" onClick={handleClick}>
+    <div className={styles.scene} onClick={playClickSound}>
       <Canvas
+        aria-hidden="true"
         className={styles.scene__canvas}
         camera={{ position: [0, 0, 5], fov: 50 }}
         dpr={[1, 1.5]}
         gl={{ alpha: true, antialias: true }}
       >
-        <FullscreenModel theme={theme} onProgress={onProgress} onReady={onReady} />
+        <FullscreenModel
+          theme={theme}
+          onProgress={onProgress}
+          onReady={onReady}
+          onMonitorClick={onMonitorClick}
+          monitorHintRef={monitorHintRef}
+        />
       </Canvas>
+      <div className={styles.scene__terminalAnchor} ref={monitorHintRef} hidden>
+        <button
+          className={styles.scene__terminalHint}
+          type="button"
+          aria-haspopup="dialog"
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            onMonitorClick({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+          }}
+        >
+          <span aria-hidden="true">&gt;_</span>
+          Открыть терминал
+        </button>
+      </div>
     </div>
   );
 }

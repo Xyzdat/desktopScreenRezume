@@ -1,5 +1,5 @@
 import './styles/App.css'
-import MainPage from './components/mainPage/mainPage'
+import MainPage, { type WindowOpenRequest } from './components/mainPage/mainPage'
 import TaskPanel from './components/task_panel/taskPanel'
 import backgroundStyles from './components/backgroundScene/backgroundScene.module.scss'
 import ScenePhoto from './components/backgroundScene/scenePhoto'
@@ -49,7 +49,7 @@ export type HeaderItemId =
 export type DesktopTheme = 'dark' | 'light'
 
 function App() {
-  const [headerItemToOpen, setHeaderItemToOpen] = useState<HeaderItemId | null>(null)
+  const [windowToOpen, setWindowToOpen] = useState<WindowOpenRequest | null>(null)
   const [desktopReady, setDesktopReady] = useState(false)
   const [downloadProgress, setDownloadProgress] = useState<number | undefined>(0)
   const [theme, setTheme] = useState<DesktopTheme>(() => {
@@ -60,10 +60,15 @@ function App() {
     }
   })
   const showStaticBackdrop = useSyncExternalStore(subscribeToBackdropChange, getStaticBackdrop)
+  const clearWindowRequest = useCallback(() => setWindowToOpen(null), [])
   const finishLoading = useCallback(() => {
     setDownloadProgress(100)
     setDesktopReady(true)
   }, [])
+
+  function openTerminal(origin: WindowOpenRequest['origin']) {
+    setWindowToOpen({ id: 'terminal', origin })
+  }
 
   function toggleTheme() {
     const nextTheme = theme === 'light' ? 'dark' : 'light'
@@ -79,19 +84,24 @@ function App() {
   return (
     <>
       <div className='portfolio-container' data-theme={theme} inert={!showStaticBackdrop && !desktopReady}>
-        <Header onItemClick={setHeaderItemToOpen} />
+        <Header onItemClick={(id) => setWindowToOpen({ id })} />
         {showStaticBackdrop ? (
           <ScenePhoto theme={theme} />
         ) : (
           <SceneErrorBoundary onError={() => setDesktopReady(true)}>
             <Suspense fallback={backgroundFallback}>
-              <BackgroundScene theme={theme} onReady={finishLoading} onProgress={setDownloadProgress} />
+              <BackgroundScene theme={theme} onReady={finishLoading} onProgress={setDownloadProgress} onMonitorClick={openTerminal} />
             </Suspense>
           </SceneErrorBoundary>
         )}
         <main>
-          < MainPage headerItemToOpen={headerItemToOpen} onHeaderItemHandled = {()=> setHeaderItemToOpen(null)} />
-          <TaskPanel theme={theme} onToggleTheme={toggleTheme} />
+          <MainPage windowToOpen={windowToOpen} onWindowRequestHandled={clearWindowRequest} />
+          <TaskPanel
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            showTerminalShortcut={showStaticBackdrop}
+            onOpenTerminal={openTerminal}
+          />
         </main>
         <CustomCursor />
       </div>

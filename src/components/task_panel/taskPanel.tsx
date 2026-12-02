@@ -2,16 +2,18 @@ import { useRef, useState, type FC } from 'react'
 import { personalInfo } from '../../data/resume'
 import Modal from '../modalWindow/modal'
 import styles from './taskPanel.module.scss'
-import { Moon, Music, Sun } from "lucide-react"
+import { Moon, Music, Sun, Terminal as TerminalIcon } from "lucide-react"
 import { playClickSound } from '../folder/clickSound'
 import type { DesktopTheme } from '../../App'
 
 type TaskPanelProps = {
     theme: DesktopTheme
     onToggleTheme: () => void
+    showTerminalShortcut: boolean
+    onOpenTerminal: (origin: { x: number; y: number }) => void
 }
 
-const TaskPanel: FC<TaskPanelProps> = ({ theme, onToggleTheme }) => {
+const TaskPanel: FC<TaskPanelProps> = ({ theme, onToggleTheme, showTerminalShortcut, onOpenTerminal }) => {
     const [notesOpen, setNotesOpen] = useState(false)
     const [notes, setNotes] = useState(() => localStorage.getItem('portfolio_notes') ?? '')
     const [musicEnabled, setMusicEnabled] = useState(false);
@@ -42,7 +44,7 @@ const TaskPanel: FC<TaskPanelProps> = ({ theme, onToggleTheme }) => {
 
     return (
         <>
-            <nav className={styles.taskbar} aria-label="Панель задач">
+            <nav className={`${styles.taskbar} ${showTerminalShortcut ? styles.taskbar_withTerminal : ''}`} aria-label="Панель задач">
                 <a
                     className={styles.taskbar__item}
                     href={`https://${personalInfo.contacts.github}`}
@@ -97,6 +99,19 @@ const TaskPanel: FC<TaskPanelProps> = ({ theme, onToggleTheme }) => {
                 >
                     <Sun className={styles.taskbar__sun} aria-hidden="true" />
                     <Moon className={styles.taskbar__moon} aria-hidden="true" />
+                </button>
+                <button
+                    className={`${styles.taskbar__item} ${styles.taskbar__terminal} ${showTerminalShortcut ? '' : styles.taskbar__item_keyboardOnly}`}
+                    type="button"
+                    aria-label="Открыть терминал"
+                    title="Терминал"
+                    onClick={(event) => {
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        playClickSound();
+                        onOpenTerminal({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+                    }}
+                >
+                    <TerminalIcon aria-hidden="true" />
                 </button>
             </nav>
             <Modal isOpen={notesOpen} title="Заметки" onClose={() => setNotesOpen(false)}>

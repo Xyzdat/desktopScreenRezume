@@ -7,6 +7,7 @@ type WindowPosition = { x: number; y: number };
 interface ModalProps {
   isOpen: boolean;
   title: string;
+  appearance?: 'terminal';
   onClose: () => void;
   onBringToFront?: () => void;
   isActive?: boolean;
@@ -24,6 +25,7 @@ const getTopBoundary = () => window.matchMedia('(max-width: 700px)').matches ? 7
 const Modal = ({
   isOpen,
   title,
+  appearance,
   onClose,
   onBringToFront = () => {},
   isActive = true,
@@ -140,7 +142,7 @@ const Modal = ({
       }}>
       <section
         ref={modalRef}
-        className={`${styles.modal} ${isMaximized ? styles.modal_maximized : ''} ${isMinimized ? styles.modal_minimized : ''} ${isDragging ? styles.modal_dragging : ''} ${isClosing ? styles.modal_closing : styles.modal_enter}`}
+        className={`${styles.modal} ${appearance === 'terminal' ? styles.modal_terminal : ''} ${isMaximized ? styles.modal_maximized : ''} ${isMinimized ? styles.modal_minimized : ''} ${isDragging ? styles.modal_dragging : ''} ${isClosing ? styles.modal_closing : styles.modal_enter}`}
         style={{ left: position.x, top: position.y }}
         role="dialog"
         aria-label={title}
