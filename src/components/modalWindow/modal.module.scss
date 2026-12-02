@@ -171,15 +171,19 @@
 @media (max-width: 700px) {
   .modal {
     width: calc(100vw - 24px);
+    height: auto;
     max-height: calc(100dvh - 180px);
     border-radius: 24px;
   }
 
+  .modal__header {
+    flex-shrink: 0;
+  }
+
   .modal__content {
+    flex: 1 1 auto;
     max-height: calc(100dvh - 80px);
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    padding: 20px;
   }
 
   .modal_maximized {
@@ -188,9 +192,5 @@
     width: calc(100vw - 24px);
     height: calc(100dvh - 88px);
     max-height: calc(100dvh - 88px);
-  }
-
-  .modal__content {
-    padding: 20px;
   }
 }
